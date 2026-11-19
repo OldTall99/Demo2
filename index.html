@@ -1,520 +1,775 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FLUX.1 Schnell · Image Generator</title>
+  <title>FLUX.1 Schnell · AI 圖像工作室</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg: #0a0a0f;
-      --surface: #111118;
-      --card: #16161f;
-      --border: #2a2a3a;
-      --accent: #7c5cfc;
-      --accent2: #c084fc;
-      --accent-glow: rgba(124, 92, 252, 0.35);
-      --text: #e8e8f0;
-      --muted: #888899;
-      --danger: #f87171;
-      --success: #4ade80;
+      --bg:          #0f172a;
+      --bg2:         #0a1020;
+      --surface:     #1e293b;
+      --surface2:    #162032;
+      --card:        rgba(30,41,59,0.85);
+      --border:      rgba(99,120,160,0.18);
+      --border-hi:   rgba(124,92,252,0.45);
+      --accent:      #7c5cfc;
+      --accent2:     #a78bfa;
+      --accent3:     #c084fc;
+      --glow:        rgba(124,92,252,0.30);
+      --glow2:       rgba(167,139,250,0.20);
+      --text:        #e2e8f0;
+      --text2:       #94a3b8;
+      --muted:       #64748b;
+      --danger:      #f87171;
+      --warn:        #fbbf24;
+      --success:     #4ade80;
+      --radius-lg:   20px;
+      --radius-md:   13px;
+      --radius-sm:   9px;
+      --panel-w:     380px;
+      --transition:  .2s cubic-bezier(.4,0,.2,1);
     }
 
-    html, body {
-      height: 100%;
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-height: 100vh;
       background: var(--bg);
       color: var(--text);
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
       line-height: 1.6;
+      overflow-x: hidden;
     }
 
-    /* ── Animated background ── */
+    /* ── Layered background ───────────────────────── */
     body::before {
       content: '';
-      position: fixed;
-      inset: 0;
+      position: fixed; inset: 0; z-index: 0;
       background:
-        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(124,92,252,.12) 0%, transparent 60%),
-        radial-gradient(ellipse 60% 50% at 80% 90%, rgba(192,132,252,.08) 0%, transparent 60%);
+        radial-gradient(ellipse 70% 55% at 15%  5%,  rgba(124,92,252,.13)  0%, transparent 55%),
+        radial-gradient(ellipse 55% 45% at 85% 95%,  rgba(192,132,252,.09)  0%, transparent 55%),
+        radial-gradient(ellipse 40% 35% at 50% 50%,  rgba(14,30,60,.6)      0%, transparent 70%);
       pointer-events: none;
-      z-index: 0;
     }
 
-    .container {
-      position: relative;
-      z-index: 1;
-      max-width: 760px;
-      margin: 0 auto;
-      padding: 48px 20px 80px;
+    /* ── App Shell ───────────────────────────────── */
+    #app {
+      position: relative; z-index: 1;
+      display: flex; flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* ── Top Bar ─────────────────────────────────── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      background: rgba(15,23,42,.7);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .topbar-brand {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg,var(--accent),var(--accent3));
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 14px var(--glow);
+    }
+    .brand-icon svg { color: #fff; }
+    .brand-name {
+      font-size: 1rem; font-weight: 800; letter-spacing: -.01em;
+      background: linear-gradient(135deg,#fff 40%,var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .brand-tag {
+      font-size: 0.7rem; font-weight: 600; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted);
+      border: 1px solid var(--border); border-radius: 99px;
+      padding: 2px 10px; display: none;
+    }
+    @media(min-width:600px){ .brand-tag{ display:inline-block; } }
+    .topbar-meta {
+      font-size: 0.75rem; color: var(--muted);
+    }
+    .topbar-meta a { color: var(--accent2); text-decoration: none; }
+    .topbar-meta a:hover { color: var(--accent3); }
+
+    /* ── Main two-column layout ──────────────────── */
+    .workspace {
       display: flex;
-      flex-direction: column;
-      gap: 28px;
+      flex: 1;
+      gap: 0;
     }
 
-    /* ── Header ── */
-    header {
-      text-align: center;
-    }
-    .logo-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: .15em;
-      text-transform: uppercase;
-      margin-bottom: 10px;
-    }
-    .logo-badge svg { flex-shrink: 0; }
-    h1 {
-      font-size: clamp(2rem, 5vw, 2.8rem);
-      font-weight: 800;
-      letter-spacing: -.03em;
-      background: linear-gradient(135deg, #fff 30%, var(--accent2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-    .subtitle {
-      color: var(--muted);
-      font-size: 0.95rem;
-      margin-top: 6px;
-    }
-
-    /* ── Card ── */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 28px;
-      box-shadow: 0 4px 32px rgba(0,0,0,.4);
-    }
-
-    /* ── Input area ── */
-    label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 600;
-      letter-spacing: .06em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    textarea {
+    /* ── Left panel ──────────────────────────────── */
+    .panel {
       width: 100%;
-      background: var(--surface);
+      max-width: 100%;
+      padding: 24px 20px;
+      display: flex; flex-direction: column; gap: 20px;
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+    }
+    @media(min-width:900px){
+      .panel {
+        width: var(--panel-w);
+        min-width: var(--panel-w);
+        max-width: var(--panel-w);
+        padding: 28px 24px;
+      }
+    }
+
+    /* section label */
+    .sec-label {
+      font-size: 0.72rem; font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 8px;
+    }
+
+    /* ── Prompt textarea ─────────────────────────── */
+    textarea#prompt {
+      width: 100%;
+      background: var(--surface2);
       border: 1.5px solid var(--border);
-      border-radius: 12px;
+      border-radius: var(--radius-md);
       color: var(--text);
-      font-size: 1rem;
-      font-family: inherit;
-      padding: 14px 16px;
-      resize: vertical;
-      min-height: 100px;
-      transition: border-color .2s, box-shadow .2s;
-      outline: none;
+      font-size: 0.95rem; font-family: inherit;
+      padding: 13px 15px;
+      resize: vertical; min-height: 110px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      outline: none; line-height: 1.6;
     }
-    textarea:focus {
+    textarea#prompt:focus {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-glow);
+      box-shadow: 0 0 0 3px var(--glow);
     }
-    textarea::placeholder { color: #555566; }
+    textarea#prompt::placeholder { color: var(--muted); }
 
-    /* ── Button ── */
-    .btn-generate {
-      margin-top: 18px;
-      width: 100%;
-      padding: 15px;
-      border: none;
-      border-radius: 12px;
-      cursor: pointer;
-      font-size: 1rem;
-      font-weight: 700;
-      letter-spacing: .04em;
+    /* ── Inspiration chips ───────────────────────── */
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      font-size: 0.78rem; font-weight: 500; color: var(--text2);
+      cursor: pointer; user-select: none;
+      transition: background var(--transition), border-color var(--transition), color var(--transition);
+    }
+    .chip:hover {
+      background: rgba(124,92,252,.18);
+      border-color: var(--border-hi);
+      color: var(--accent2);
+    }
+    .chip-icon { font-size: 1em; }
+
+    /* ── Aspect ratio selector ───────────────────── */
+    .ratio-grid {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
+    }
+    .ratio-btn {
       position: relative;
-      overflow: hidden;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
-      color: #fff;
-      box-shadow: 0 4px 20px var(--accent-glow);
-      transition: transform .15s, box-shadow .15s, opacity .15s;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 6px 8px;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer; transition: all var(--transition);
+      color: var(--text2); font-size: 0.72rem; font-weight: 600; text-align: center;
+    }
+    .ratio-btn:hover {
+      border-color: var(--border-hi);
+      color: var(--accent2);
+    }
+    .ratio-btn.active {
+      border-color: var(--accent);
+      background: rgba(124,92,252,.12);
+      color: var(--accent2);
+      box-shadow: 0 0 0 3px var(--glow);
+    }
+    .ratio-thumb {
+      border: 2px solid currentColor;
+      border-radius: 3px;
+      opacity: .7;
+    }
+
+    /* ── Message banner ──────────────────────────── */
+    .message {
+      display: none; align-items: flex-start; gap: 10px;
+      padding: 12px 14px; border-radius: var(--radius-sm);
+      font-size: 0.85rem; border: 1px solid;
+    }
+    .message.visible { display: flex; }
+    .message.error   { background: rgba(248,113,113,.08); border-color: rgba(248,113,113,.3); color: var(--danger); }
+    .message.warning { background: rgba(251,191,36,.07);  border-color: rgba(251,191,36,.3);  color: var(--warn); }
+    .message-icon { flex-shrink: 0; margin-top:1px; }
+
+    /* ── Generate button ─────────────────────────── */
+    .btn-generate {
+      width: 100%; padding: 15px;
+      border: none; border-radius: var(--radius-md);
+      cursor: pointer; font-size: 1rem; font-weight: 700;
+      letter-spacing: .03em; position: relative; overflow: hidden;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent3) 100%);
+      color: #fff; box-shadow: 0 4px 22px var(--glow);
+      transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
     }
     .btn-generate:hover:not(:disabled) {
       transform: translateY(-2px);
-      box-shadow: 0 8px 28px var(--accent-glow);
+      box-shadow: 0 8px 32px var(--glow);
     }
     .btn-generate:active:not(:disabled) { transform: translateY(0); }
-    .btn-generate:disabled {
-      opacity: .55;
-      cursor: not-allowed;
-    }
-    /* shimmer on hover */
+    .btn-generate:disabled { opacity: .5; cursor: not-allowed; }
     .btn-generate::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.18) 50%, transparent 60%);
-      transform: translateX(-100%);
-      transition: transform .5s;
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.2) 50%, transparent 62%);
+      transform: translateX(-100%); transition: transform .6s;
     }
     .btn-generate:hover:not(:disabled)::after { transform: translateX(100%); }
 
-    /* ── Loading ── */
-    .loading-wrap {
-      display: none;
-      flex-direction: column;
+    /* shortcut hint */
+    .kbd {
+      font-size: 0.65rem; opacity: .7; font-weight: 500;
+      border: 1px solid rgba(255,255,255,.3); border-radius: 4px;
+      padding: 1px 5px; letter-spacing: 0;
+    }
+
+    /* ── Right canvas ────────────────────────────── */
+    .canvas {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 24px 20px;
+      min-height: 400px;
+      position: relative;
+    }
+    @media(min-width:900px){
+      .canvas { padding: 32px 36px; }
+    }
+
+    /* On mobile: canvas comes BELOW the panel */
+    @media(max-width:899px){
+      .workspace { flex-direction: column; }
+      .panel { border-right: none; border-bottom: 1px solid var(--border); }
+      .canvas { min-height: 50vw; }
+    }
+
+    /* ── Empty state ─────────────────────────────── */
+    .canvas-empty {
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+      color: var(--muted); text-align: center; max-width: 320px;
+    }
+    .canvas-empty-icon {
+      width: 80px; height: 80px; border-radius: 50%;
+      background: var(--surface2); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem;
+    }
+    .canvas-empty h2 {
+      font-size: 1.1rem; font-weight: 700; color: var(--text2);
+    }
+    .canvas-empty p { font-size: 0.85rem; }
+
+    /* ── Skeleton loading ────────────────────────── */
+    .skeleton-wrap {
+      display: none; width: 100%; flex-direction: column; gap: 16px;
       align-items: center;
-      gap: 14px;
-      padding: 20px 0 4px;
     }
-    .loading-wrap.visible { display: flex; }
+    .skeleton-wrap.visible { display: flex; }
 
-    .spinner-ring {
-      width: 52px; height: 52px;
-      border-radius: 50%;
-      border: 3px solid transparent;
-      border-top-color: var(--accent);
-      border-right-color: var(--accent2);
-      animation: spin 1s linear infinite;
+    .skeleton-canvas {
+      width: 100%; max-width: 540px;
+      border-radius: var(--radius-lg);
+      overflow: hidden; position: relative;
+      background: var(--surface2);
+      border: 1px solid var(--border);
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    /* aspect ratio set dynamically */
 
-    .loading-text {
-      color: var(--muted);
-      font-size: 0.9rem;
-      animation: pulse 2s ease-in-out infinite;
+    .skeleton-shimmer {
+      position: absolute; inset: 0;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(124,92,252,.12) 40%,
+        rgba(167,139,250,.18) 50%,
+        rgba(124,92,252,.12) 60%,
+        transparent 100%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 1.8s ease-in-out infinite;
     }
-    @keyframes pulse { 0%,100%{opacity:.6} 50%{opacity:1} }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
 
-    .progress-bar-wrap {
-      width: 100%;
-      height: 4px;
-      background: var(--border);
+    .skeleton-label {
+      text-align: center; color: var(--text2); font-size: 0.88rem;
+    }
+    .skeleton-label strong { color: var(--accent2); }
+
+    .skeleton-progress-wrap {
+      width: 100%; max-width: 540px;
+      height: 3px; background: var(--surface2);
+      border-radius: 99px; overflow: hidden;
+    }
+    .skeleton-progress {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent3));
       border-radius: 99px;
-      overflow: hidden;
-    }
-    .progress-bar {
-      height: 100%;
-      width: 0%;
-      border-radius: 99px;
-      background: linear-gradient(90deg, var(--accent), var(--accent2));
       transition: width .4s ease;
     }
 
-    /* ── Message banner ── */
-    .message {
-      display: none;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 14px 16px;
-      border-radius: 12px;
-      font-size: 0.9rem;
-      border: 1px solid;
-      margin-top: 4px;
+    /* ── Generated image result ──────────────────── */
+    .result-wrap {
+      display: none; flex-direction: column;
+      align-items: center; gap: 16px; width: 100%;
     }
-    .message.visible { display: flex; }
-    .message.error {
-      background: rgba(248,113,113,.08);
-      border-color: rgba(248,113,113,.3);
-      color: var(--danger);
-    }
-    .message.warning {
-      background: rgba(251,191,36,.07);
-      border-color: rgba(251,191,36,.3);
-      color: #fbbf24;
-    }
-    .message-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+    .result-wrap.visible { display: flex; }
 
-    /* ── Result area ── */
-    .result-card {
-      display: none;
-      flex-direction: column;
-      gap: 18px;
-    }
-    .result-card.visible { display: flex; }
-
-    .image-wrap {
-      position: relative;
-      border-radius: 16px;
+    .image-frame {
+      width: 100%; max-width: 540px;
+      border-radius: var(--radius-lg);
       overflow: hidden;
-      background: var(--surface);
       border: 1px solid var(--border);
-      aspect-ratio: 1 / 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      box-shadow: 0 8px 48px rgba(0,0,0,.5), 0 0 0 1px rgba(124,92,252,.08);
+      position: relative; cursor: zoom-in;
     }
-    .image-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-      border-radius: 16px;
+    .image-frame img {
+      display: block; width: 100%; height: auto;
     }
+    @keyframes fadeInUp {
+      from { opacity:0; transform: translateY(12px) scale(.98); }
+      to   { opacity:1; transform: translateY(0)   scale(1); }
+    }
+    .image-frame.reveal { animation: fadeInUp .45s cubic-bezier(.4,0,.2,1) forwards; }
 
-    /* fade-in animation */
-    @keyframes fadeInScale {
-      from { opacity: 0; transform: scale(.96); }
-      to   { opacity: 1; transform: scale(1); }
+    /* zoom-icon overlay */
+    .image-frame::after {
+      content: '⤢';
+      position: absolute; bottom: 10px; right: 12px;
+      font-size: 1.1rem; color: rgba(255,255,255,.65);
+      background: rgba(0,0,0,.35); padding: 2px 7px;
+      border-radius: 6px; pointer-events: none;
+      opacity: 0; transition: opacity .2s;
     }
-    .image-wrap img.reveal {
-      animation: fadeInScale .4s ease forwards;
-    }
+    .image-frame:hover::after { opacity: 1; }
 
-    .result-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
+    .result-actions {
+      display: flex; align-items: center;
+      justify-content: space-between; flex-wrap: wrap;
+      gap: 10px; width: 100%; max-width: 540px;
     }
-    .seed-info {
-      font-size: 0.8rem;
-      color: var(--muted);
-      font-family: 'Cascadia Code', 'Consolas', monospace;
+    .seed-badge {
+      font-size: 0.75rem; color: var(--muted);
+      font-family: 'Cascadia Code','Consolas', monospace;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 99px; padding: 4px 12px;
     }
+    .action-btns { display: flex; gap: 8px; }
 
+    .btn-icon {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: var(--radius-sm);
+      font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      transition: all var(--transition); text-decoration: none;
+      border: 1.5px solid;
+    }
+    .btn-fullscreen {
+      border-color: var(--border);
+      background: var(--surface2); color: var(--text2);
+    }
+    .btn-fullscreen:hover {
+      border-color: var(--border-hi); color: var(--accent2);
+      background: rgba(124,92,252,.1);
+    }
     .btn-download {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 10px 20px;
-      border-radius: 10px;
-      border: 1.5px solid var(--accent);
-      background: transparent;
-      color: var(--accent2);
-      font-weight: 600;
-      font-size: 0.88rem;
-      cursor: pointer;
-      transition: background .2s, color .2s;
-      text-decoration: none;
+      border-color: var(--accent);
+      background: transparent; color: var(--accent2);
     }
     .btn-download:hover {
-      background: var(--accent);
-      color: #fff;
+      background: var(--accent); color: #fff;
     }
 
-    /* ── Footer ── */
-    footer {
-      text-align: center;
-      color: #3a3a4a;
-      font-size: 0.78rem;
+    /* ── Lightbox ────────────────────────────────── */
+    .lightbox {
+      display: none; position: fixed; inset: 0; z-index: 999;
+      background: rgba(5,10,20,.92);
+      backdrop-filter: blur(8px);
+      align-items: center; justify-content: center;
+      animation: lbFade .2s ease;
     }
-    footer a { color: #5a5a7a; text-decoration: none; }
+    .lightbox.open { display: flex; }
+    @keyframes lbFade { from{opacity:0} to{opacity:1} }
+
+    .lightbox img {
+      max-width: 94vw; max-height: 92vh;
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 80px rgba(0,0,0,.8);
+      animation: lbScale .25s cubic-bezier(.4,0,.2,1);
+    }
+    @keyframes lbScale { from{transform:scale(.92)} to{transform:scale(1)} }
+
+    .lightbox-close {
+      position: absolute; top: 20px; right: 24px;
+      font-size: 1.8rem; color: var(--text2); cursor: pointer;
+      line-height: 1; background: none; border: none;
+      transition: color var(--transition);
+    }
+    .lightbox-close:hover { color: #fff; }
+
+    /* ── Footer ──────────────────────────────────── */
+    footer {
+      text-align: center; padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem; color: var(--muted);
+    }
+    footer a { color: var(--muted); text-decoration: none; }
     footer a:hover { color: var(--accent2); }
+
+    /* ── Scrollbar ───────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--surface); border-radius: 99px; }
   </style>
 </head>
 <body>
-<div class="container">
+<div id="app">
 
-  <!-- Header -->
-  <header>
-    <div class="logo-badge">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      Powered by Hugging Face
+  <!-- ── Top Bar ─────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <span class="brand-name">FLUX.1 Schnell</span>
+      <span class="brand-tag">AI 圖像工作室</span>
     </div>
-    <h1>FLUX.1 Schnell</h1>
-    <p class="subtitle">State-of-the-art text-to-image generation in seconds</p>
+    <div class="topbar-meta">
+      <a href="https://huggingface.co/spaces/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">black-forest-labs/FLUX.1-schnell</a>
+    </div>
   </header>
 
-  <!-- Input Card -->
-  <div class="card">
-    <label for="prompt">✦ Describe your image</label>
-    <textarea
-      id="prompt"
-      placeholder="A futuristic cityscape at dusk, neon reflections on rain-soaked streets, cinematic lighting, ultra-detailed…"
-      autofocus
-    ></textarea>
+  <!-- ── Workspace ───────────────────────────────── -->
+  <div class="workspace">
 
-    <button class="btn-generate" id="generateBtn" onclick="generate()">
-      ✦ Generate Image
-    </button>
+    <!-- LEFT PANEL: Controls -->
+    <aside class="panel">
 
-    <!-- Loading -->
-    <div class="loading-wrap" id="loadingWrap">
-      <div class="spinner-ring"></div>
-      <span class="loading-text" id="loadingText">Connecting to FLUX.1 Schnell…</span>
-      <div class="progress-bar-wrap">
-        <div class="progress-bar" id="progressBar"></div>
+      <!-- Prompt -->
+      <div>
+        <div class="sec-label">✦ 提示詞</div>
+        <textarea id="prompt"
+          placeholder="輸入中文或英文皆可，例如：賽博龐克城市夜景，霓虹燈倒映在濕潤的街道上，電影感光線，超高細節……"
+          autofocus
+        ></textarea>
       </div>
-    </div>
 
-    <!-- Messages -->
-    <div class="message" id="messageBox">
-      <span class="message-icon" id="messageIcon">⚠️</span>
-      <span id="messageText"></span>
-    </div>
-  </div>
+      <!-- Inspiration chips -->
+      <div>
+        <div class="sec-label">⚡ 快速靈感</div>
+        <div class="chips">
+          <button class="chip" data-prompt="賽博龐克城市夜景，霓虹燈招牌，雨後濕潤的街道，飛行車，電影感，超高細節">
+            <span class="chip-icon">🌆</span> 賽博龐克城市
+          </button>
+          <button class="chip" data-prompt="宮崎駿吉卜力風格的魔法森林，柔和光線，翠綠植被，小精靈小屋，奇幻溫馨氛圍">
+            <span class="chip-icon">🌿</span> 吉卜力風格森林
+          </button>
+          <button class="chip" data-prompt="一隻可愛的橘色虎斑貓戴著巫師帽，施展閃亮魔法咒語，奇幻插畫風格，萌感滿點">
+            <span class="chip-icon">🐱</span> 可愛橘貓魔法師
+          </button>
+          <button class="chip" data-prompt="水彩風格山脈與晨霧湖泊日出景色，柔和粉彩色調，夢幻大氣，寧靜空靈">
+            <span class="chip-icon">🏔️</span> 水彩風景畫
+          </button>
+        </div>
+      </div>
 
-  <!-- Result Card -->
-  <div class="card result-card" id="resultCard">
-    <div class="image-wrap" id="imageWrap">
-      <img id="outputImg" src="" alt="Generated image" />
-    </div>
-    <div class="result-meta">
-      <span class="seed-info" id="seedInfo"></span>
-      <a class="btn-download" id="downloadBtn" href="#" download="flux-generated.png">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Download PNG
-      </a>
-    </div>
+      <!-- Aspect ratio -->
+      <div>
+        <div class="sec-label">📐 圖片比例</div>
+        <div class="ratio-grid" id="ratioGrid">
+          <button class="ratio-btn active" data-w="1024" data-h="1024" data-ar="1/1" data-label="正方形">
+            <div class="ratio-thumb" style="width:28px;height:28px;"></div>
+            <span>1 : 1</span>
+            <span style="font-size:.65rem;opacity:.6;font-weight:400;">1024×1024</span>
+          </button>
+          <button class="ratio-btn" data-w="1280" data-h="720" data-ar="16/9" data-label="橫向">
+            <div class="ratio-thumb" style="width:34px;height:19px;"></div>
+            <span>16 : 9</span>
+            <span style="font-size:.65rem;opacity:.6;font-weight:400;">1280×720</span>
+          </button>
+          <button class="ratio-btn" data-w="720" data-h="1280" data-ar="9/16" data-label="直向">
+            <div class="ratio-thumb" style="width:19px;height:34px;"></div>
+            <span>9 : 16</span>
+            <span style="font-size:.65rem;opacity:.6;font-weight:400;">720×1280</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Error / warning message -->
+      <div class="message" id="messageBox">
+        <span class="message-icon" id="messageIcon">⚠️</span>
+        <span id="messageText"></span>
+      </div>
+
+      <!-- Generate button -->
+      <button class="btn-generate" id="generateBtn" onclick="generate()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        生成圖片
+        <span class="kbd">Ctrl ↵</span>
+      </button>
+
+    </aside>
+
+    <!-- RIGHT CANVAS: Preview -->
+    <main class="canvas" id="canvas">
+
+      <!-- Empty state -->
+      <div class="canvas-empty" id="emptyState">
+        <div class="canvas-empty-icon">🎨</div>
+        <h2>畫布已就緒</h2>
+        <p>在左側輸入提示詞，支援<strong>中文或英文</strong>，然後按下<strong>生成圖片</strong>即可開始創作。</p>
+      </div>
+
+      <!-- Skeleton loading -->
+      <div class="skeleton-wrap" id="skeletonWrap">
+        <div class="skeleton-canvas" id="skeletonCanvas">
+          <div class="skeleton-shimmer"></div>
+        </div>
+        <div class="skeleton-label" id="skeletonLabel">
+          <strong>生成中…</strong> 正在連線至 GPU
+        </div>
+        <div class="skeleton-progress-wrap">
+          <div class="skeleton-progress" id="progressBar"></div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div class="result-wrap" id="resultWrap">
+        <div class="image-frame" id="imageFrame" onclick="openLightbox()">
+          <img id="outputImg" src="" alt="Generated image" />
+        </div>
+        <div class="result-actions">
+          <span class="seed-badge" id="seedInfo"></span>
+          <div class="action-btns">
+            <button class="btn-icon btn-fullscreen" onclick="openLightbox()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              全螢幕
+            </button>
+            <a class="btn-icon btn-download" id="downloadBtn" href="#" download="flux-generated.png">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下載 PNG
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </main>
   </div>
 
   <!-- Footer -->
   <footer>
-    Runs on <a href="https://huggingface.co/spaces/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">black-forest-labs/FLUX.1-schnell</a> via Gradio Client &nbsp;·&nbsp;
-    Free GPU quota may be temporarily limited.
+    由 <a href="https://huggingface.co/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">FLUX.1-schnell</a>
+    模型驅動 &nbsp;·&nbsp;
+    免費 GPU 額度可能暫時受限 &nbsp;·&nbsp;
+    <span style="opacity:.5;">按 <kbd style="font-size:.7em;border:1px solid currentColor;border-radius:3px;padding:0 4px;">Ctrl</kbd> + <kbd style="font-size:.7em;border:1px solid currentColor;border-radius:3px;padding:0 4px;">Enter</kbd> 快速生成</span>
   </footer>
 
 </div>
 
+<!-- ── Lightbox ─────────────────────────────────── -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightboxImg" src="" alt="Full size preview" onclick="event.stopPropagation()" />
+</div>
+
+<!-- ── Script ──────────────────────────────────── -->
 <script type="module">
   import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
 
-  // ── UI refs ──────────────────────────────────────────────────────────────
+  // ── UI Refs ────────────────────────────────────────────────────────────────
   const promptEl    = document.getElementById("prompt");
   const generateBtn = document.getElementById("generateBtn");
-  const loadingWrap = document.getElementById("loadingWrap");
-  const loadingText = document.getElementById("loadingText");
-  const progressBar = document.getElementById("progressBar");
   const messageBox  = document.getElementById("messageBox");
   const messageIcon = document.getElementById("messageIcon");
   const messageText = document.getElementById("messageText");
-  const resultCard  = document.getElementById("resultCard");
+
+  const emptyState  = document.getElementById("emptyState");
+  const skeletonWrap  = document.getElementById("skeletonWrap");
+  const skeletonCanvas = document.getElementById("skeletonCanvas");
+  const skeletonLabel  = document.getElementById("skeletonLabel");
+  const progressBar = document.getElementById("progressBar");
+
+  const resultWrap  = document.getElementById("resultWrap");
+  const imageFrame  = document.getElementById("imageFrame");
   const outputImg   = document.getElementById("outputImg");
   const seedInfo    = document.getElementById("seedInfo");
   const downloadBtn = document.getElementById("downloadBtn");
 
-  // ── State helpers ─────────────────────────────────────────────────────────
-  const setLoading = (on, msg = "") => {
-    generateBtn.disabled = on;
-    loadingWrap.classList.toggle("visible", on);
-    if (msg) loadingText.textContent = msg;
-    if (!on) progressBar.style.width = "0%";
-  };
+  const lightbox    = document.getElementById("lightbox");
+  const lightboxImg = document.getElementById("lightboxImg");
 
+  // ── Ratio State ───────────────────────────────────────────────────────────
+  let currentW = 1024, currentH = 1024;
+
+  document.getElementById("ratioGrid").addEventListener("click", e => {
+    const btn = e.target.closest(".ratio-btn");
+    if (!btn) return;
+    document.querySelectorAll(".ratio-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentW = parseInt(btn.dataset.w);
+    currentH = parseInt(btn.dataset.h);
+    // update skeleton aspect ratio live
+    skeletonCanvas.style.aspectRatio = btn.dataset.ar;
+  });
+
+  // ── Chip clicks ──────────────────────────────────────────────────────────
+  document.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      promptEl.value = chip.dataset.prompt;
+      promptEl.focus();
+      hideMessage();
+    });
+  });
+
+  // ── Message helpers ───────────────────────────────────────────────────────
   const showMessage = (text, type = "error") => {
     messageBox.className = `message visible ${type}`;
     messageIcon.textContent = type === "warning" ? "⏳" : "⚠️";
     messageText.textContent = text;
   };
+  const hideMessage = () => messageBox.classList.remove("visible");
 
-  const hideMessage = () => {
-    messageBox.classList.remove("visible");
-  };
+  // ── Canvas state ──────────────────────────────────────────────────────────
+  const showEmpty    = () => { emptyState.style.display="flex"; skeletonWrap.classList.remove("visible"); resultWrap.classList.remove("visible"); };
+  const showSkeleton = () => { emptyState.style.display="none"; skeletonWrap.classList.add("visible");    resultWrap.classList.remove("visible"); };
+  const showResult   = () => { emptyState.style.display="none"; skeletonWrap.classList.remove("visible"); resultWrap.classList.add("visible"); };
 
-  // ── Animated progress (fake fill to ~90% while waiting) ──────────────────
+  // ── Fake progress ─────────────────────────────────────────────────────────
   let _progTimer = null;
   const startFakeProgress = () => {
     clearInterval(_progTimer);
     let pct = 2;
     progressBar.style.width = "2%";
     _progTimer = setInterval(() => {
-      pct = Math.min(pct + (90 - pct) * 0.07, 90);
+      pct = Math.min(pct + (88 - pct) * 0.065, 88);
       progressBar.style.width = `${pct.toFixed(1)}%`;
-    }, 400);
+    }, 420);
   };
   const finishProgress = () => {
     clearInterval(_progTimer);
     progressBar.style.width = "100%";
-    setTimeout(() => { progressBar.style.width = "0%"; }, 600);
+    setTimeout(() => { progressBar.style.width = "0%"; }, 700);
   };
 
-  // ── Main generate function ────────────────────────────────────────────────
+  const setLoadingLabel = msg => {
+    skeletonLabel.innerHTML = `<strong>Generating…</strong> ${msg}`;
+  };
+
+  // ── Lightbox ──────────────────────────────────────────────────────────────
+  window.openLightbox = () => {
+    if (!outputImg.src || outputImg.src === window.location.href) return;
+    lightboxImg.src = outputImg.src;
+    lightbox.classList.add("open");
+    document.body.style.overflow = "hidden";
+  };
+  window.closeLightbox = () => {
+    lightbox.classList.remove("open");
+    document.body.style.overflow = "";
+  };
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeLightbox();
+  });
+
+  // ── Main generate ─────────────────────────────────────────────────────────
   window.generate = async () => {
     const prompt = promptEl.value.trim();
     if (!prompt) {
       promptEl.focus();
-      showMessage("Please enter a prompt to generate an image.", "warning");
+      showMessage("請輸入提示詞以描述您想生成的圖片。", "warning");
       return;
     }
 
     hideMessage();
-    resultCard.classList.remove("visible");
-    setLoading(true, "Connecting to FLUX.1 Schnell…");
+    generateBtn.disabled = true;
+
+    // Set skeleton aspect ratio from active ratio button
+    const activeRatio = document.querySelector(".ratio-btn.active");
+    skeletonCanvas.style.aspectRatio = activeRatio?.dataset.ar ?? "1/1";
+
+    showSkeleton();
+    setLoadingLabel("正在連線至 FLUX.1 Schnell…");
     startFakeProgress();
 
     try {
       const client = await Client.connect("black-forest-labs/FLUX.1-schnell");
-
-      setLoading(true, "Sending request to GPU…");
+      setLoadingLabel("已連線，傳送至 GPU · 約需 10–30 秒…");
 
       const seed = Math.floor(Math.random() * 2_147_483_647);
 
       const result = await client.predict("/infer", {
-        prompt:           prompt,
-        seed:             seed,
-        randomize_seed:   true,
-        width:            1024,
-        height:           1024,
+        prompt,
+        seed,
+        randomize_seed:      true,
+        width:               currentW,
+        height:              currentH,
         num_inference_steps: 4,
       });
 
       finishProgress();
-      setLoading(false);
+      generateBtn.disabled = false;
 
-      // result.data is typically [ { url, orig_name, … }, actualSeed ]
       const data = result?.data;
-      if (!data || !data[0]) {
-        throw new Error("Unexpected response format from the API.");
-      }
+      if (!data || !data[0]) throw new Error("回傳資料格式異常，請再試一次。");
 
       const imageData = data[0];
       const usedSeed  = data[1] ?? seed;
       const imageUrl  = imageData?.url ?? imageData;
 
-      // Display image
-      outputImg.className = "";           // remove old class
+      // Reveal image
+      imageFrame.classList.remove("reveal");
       outputImg.src = imageUrl;
-      outputImg.onload = () => { outputImg.classList.add("reveal"); };
+      outputImg.onload = () => {
+        showResult();
+        void imageFrame.offsetWidth; // reflow to restart animation
+        imageFrame.classList.add("reveal");
+      };
 
-      // Download button
       downloadBtn.href = imageUrl;
-
-      // Seed info
       seedInfo.textContent = `Seed: ${usedSeed}`;
-
-      resultCard.classList.add("visible");
 
     } catch (err) {
       finishProgress();
-      setLoading(false);
+      generateBtn.disabled = false;
+      showEmpty();
 
       console.error("Generation error:", err);
-
       const errStr = String(err?.message ?? err).toLowerCase();
 
-      // GPU quota / rate-limit detection
-      if (
-        errStr.includes("queue") || errStr.includes("quota") ||
-        errStr.includes("429") || errStr.includes("too many") ||
-        errStr.includes("rate limit") || errStr.includes("busy") ||
-        errStr.includes("unavailable") || errStr.includes("exceeded")
-      ) {
+      if (errStr.includes("queue") || errStr.includes("quota") ||
+          errStr.includes("429")   || errStr.includes("too many") ||
+          errStr.includes("rate limit") || errStr.includes("busy") ||
+          errStr.includes("unavailable") || errStr.includes("exceeded")) {
         showMessage(
-          "The free GPU queue is currently full. Please wait a moment and try again — FLUX.1 Schnell is very popular! 🙏",
+          "免費 GPU 佇列目前已滿。FLUX.1 Schnell 非常熱門，請稍候片刻再試 🙏",
           "warning"
         );
       } else if (errStr.includes("network") || errStr.includes("fetch") || errStr.includes("failed to fetch")) {
-        showMessage(
-          "Network error: unable to reach Hugging Face. Check your internet connection and try again.",
-          "error"
-        );
+        showMessage("網路錯誤：無法連線至 Hugging Face，請確認網路連線後再試。", "error");
       } else {
-        showMessage(
-          `Something went wrong: ${err?.message ?? err}. Please try again shortly.`,
-          "error"
-        );
+        showMessage(`發生錯誤：${err?.message ?? err}。請稍後再試。`, "error");
       }
     }
   };
 
-  // ── Allow Ctrl/Cmd+Enter to generate ─────────────────────────────────────
-  promptEl.addEventListener("keydown", (e) => {
+  // Ctrl / Cmd + Enter shortcut
+  promptEl.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generate();
   });
 </script>
