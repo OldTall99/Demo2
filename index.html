@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FLUX.1 Schnell · AI 圖像工作室</title>
+  <title>AI 靈感繪圖工作室</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -433,6 +433,34 @@
     footer a { color: var(--muted); text-decoration: none; }
     footer a:hover { color: var(--accent2); }
 
+    /* ── Translated prompt badge ─────────────────── */
+    .translated-wrap {
+      display: none;
+      width: 100%; max-width: 540px;
+      margin-top: -4px;
+    }
+    .translated-wrap.visible { display: block; }
+
+    .translated-box {
+      background: rgba(167,139,250,.07);
+      border: 1px solid rgba(167,139,250,.22);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .translated-label {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.7rem; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase;
+      color: var(--accent2); opacity: .85;
+    }
+    .translated-label svg { flex-shrink: 0; }
+    .translated-text {
+      font-size: 0.82rem; color: var(--text2);
+      line-height: 1.55; word-break: break-word;
+      font-style: italic;
+    }
+
     /* ── Scrollbar ───────────────────────────────── */
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -448,11 +476,11 @@
       <div class="brand-icon">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
       </div>
-      <span class="brand-name">FLUX.1 Schnell</span>
+      <span class="brand-name">AI 靈感繪圖工作室</span>
       <span class="brand-tag">AI 圖像工作室</span>
     </div>
     <div class="topbar-meta">
-      <a href="https://huggingface.co/spaces/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">black-forest-labs/FLUX.1-schnell</a>
+      <a href="https://huggingface.co/spaces/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">Hugging Face Space ↗</a>
     </div>
   </header>
 
@@ -568,6 +596,17 @@
             </a>
           </div>
         </div>
+
+        <!-- Translated prompt display -->
+        <div class="translated-wrap" id="translatedWrap">
+          <div class="translated-box">
+            <div class="translated-label">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
+              自動翻譯 · 實際送出的英文提示詞
+            </div>
+            <div class="translated-text" id="translatedText"></div>
+          </div>
+        </div>
       </div>
 
     </main>
@@ -575,7 +614,7 @@
 
   <!-- Footer -->
   <footer>
-    由 <a href="https://huggingface.co/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">FLUX.1-schnell</a>
+    由 <a href="https://huggingface.co/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">Hugging Face</a>
     模型驅動 &nbsp;·&nbsp;
     免費 GPU 額度可能暫時受限 &nbsp;·&nbsp;
     <span style="opacity:.5;">按 <kbd style="font-size:.7em;border:1px solid currentColor;border-radius:3px;padding:0 4px;">Ctrl</kbd> + <kbd style="font-size:.7em;border:1px solid currentColor;border-radius:3px;padding:0 4px;">Enter</kbd> 快速生成</span>
@@ -614,6 +653,8 @@
 
   const lightbox    = document.getElementById("lightbox");
   const lightboxImg = document.getElementById("lightboxImg");
+  const translatedWrap = document.getElementById("translatedWrap");
+  const translatedText = document.getElementById("translatedText");
 
   // ── Ratio State ───────────────────────────────────────────────────────────
   let currentW = 1024, currentH = 1024;
@@ -669,8 +710,34 @@
   };
 
   const setLoadingLabel = msg => {
-    skeletonLabel.innerHTML = `<strong>Generating…</strong> ${msg}`;
+    skeletonLabel.innerHTML = `<strong>生成中…</strong> ${msg}`;
   };
+
+  // ── 中文偵測 & 自動翻譯 ──────────────────────────────────────────────────
+  const hasChinese = str => /[\u4e00-\u9fa5]/.test(str);
+
+  const translateToEn = async (text) => {
+    try {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=zh-TW|en`;
+      const res  = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const translated = json?.responseData?.translatedText;
+      // 若翻譯結果為空、與原文相同或包含錯誤標記，退回原文
+      if (!translated || translated.trim() === text.trim()) return text;
+      return translated.trim();
+    } catch (e) {
+      console.warn("翻譯失敗，退回原文：", e);
+      return text; // 失敗時不中斷，直接用原文
+    }
+  };
+
+  // 顯示 / 隱藏翻譯結果框
+  const showTranslated = (text) => {
+    translatedText.textContent = text;
+    translatedWrap.classList.add("visible");
+  };
+  const hideTranslated = () => translatedWrap.classList.remove("visible");
 
   // ── Lightbox ──────────────────────────────────────────────────────────────
   window.openLightbox = () => {
@@ -697,6 +764,7 @@
     }
 
     hideMessage();
+    hideTranslated();
     generateBtn.disabled = true;
 
     // Set skeleton aspect ratio from active ratio button
@@ -704,17 +772,26 @@
     skeletonCanvas.style.aspectRatio = activeRatio?.dataset.ar ?? "1/1";
 
     showSkeleton();
-    setLoadingLabel("正在連線至 FLUX.1 Schnell…");
+    setLoadingLabel("正在連線至生圖模型…");
     startFakeProgress();
 
     try {
+      // ── 中翻英前處理 ───────────────────────────────────────────────────────
+      let finalPrompt = prompt;
+      if (hasChinese(prompt)) {
+        setLoadingLabel("偵測到中文，正在自動翻譯成英文…");
+        finalPrompt = await translateToEn(prompt);
+        console.info("原始提示詞：", prompt);
+        console.info("翻譯結果：",   finalPrompt);
+      }
+
       const client = await Client.connect("black-forest-labs/FLUX.1-schnell");
       setLoadingLabel("已連線，傳送至 GPU · 約需 10–30 秒…");
 
       const seed = Math.floor(Math.random() * 2_147_483_647);
 
       const result = await client.predict("/infer", {
-        prompt,
+        prompt: finalPrompt,
         seed,
         randomize_seed:      true,
         width:               currentW,
@@ -744,6 +821,13 @@
       downloadBtn.href = imageUrl;
       seedInfo.textContent = `Seed: ${usedSeed}`;
 
+      // 若有翻譯，在圖片下方顯示實際送出的英文提示詞
+      if (hasChinese(prompt) && finalPrompt !== prompt) {
+        showTranslated(finalPrompt);
+      } else {
+        hideTranslated();
+      }
+
     } catch (err) {
       finishProgress();
       generateBtn.disabled = false;
@@ -757,7 +841,7 @@
           errStr.includes("rate limit") || errStr.includes("busy") ||
           errStr.includes("unavailable") || errStr.includes("exceeded")) {
         showMessage(
-          "免費 GPU 佇列目前已滿。FLUX.1 Schnell 非常熱門，請稍候片刻再試 🙏",
+          "免費 GPU 佇列目前已滿，請稍候片刻再試 🙏",
           "warning"
         );
       } else if (errStr.includes("network") || errStr.includes("fetch") || errStr.includes("failed to fetch")) {
