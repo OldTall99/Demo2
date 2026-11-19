@@ -1,19 +1,522 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<title>My static Space</title>
-		<link rel="stylesheet" href="style.css" />
-	</head>
-	<body>
-		<div class="card">
-			<h1>Welcome to your static Space!</h1>
-			<p>You can modify this app directly by editing <i>index.html</i> in the Files and versions tab.</p>
-			<p>
-				Also don't forget to check the
-				<a href="https://huggingface.co/docs/hub/spaces" target="_blank">Spaces documentation</a>.
-			</p>
-		</div>
-	</body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLUX.1 Schnell · Image Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: #16161f;
+      --border: #2a2a3a;
+      --accent: #7c5cfc;
+      --accent2: #c084fc;
+      --accent-glow: rgba(124, 92, 252, 0.35);
+      --text: #e8e8f0;
+      --muted: #888899;
+      --danger: #f87171;
+      --success: #4ade80;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+    }
+
+    /* ── Animated background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(124,92,252,.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 90%, rgba(192,132,252,.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 48px 20px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+    }
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .logo-badge svg { flex-shrink: 0; }
+    h1 {
+      font-size: clamp(2rem, 5vw, 2.8rem);
+      font-weight: 800;
+      letter-spacing: -.03em;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 4px 32px rgba(0,0,0,.4);
+    }
+
+    /* ── Input area ── */
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 1rem;
+      font-family: inherit;
+      padding: 14px 16px;
+      resize: vertical;
+      min-height: 100px;
+      transition: border-color .2s, box-shadow .2s;
+      outline: none;
+    }
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    textarea::placeholder { color: #555566; }
+
+    /* ── Button ── */
+    .btn-generate {
+      margin-top: 18px;
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+      box-shadow: 0 4px 20px var(--accent-glow);
+      transition: transform .15s, box-shadow .15s, opacity .15s;
+    }
+    .btn-generate:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px var(--accent-glow);
+    }
+    .btn-generate:active:not(:disabled) { transform: translateY(0); }
+    .btn-generate:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+    /* shimmer on hover */
+    .btn-generate::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.18) 50%, transparent 60%);
+      transform: translateX(-100%);
+      transition: transform .5s;
+    }
+    .btn-generate:hover:not(:disabled)::after { transform: translateX(100%); }
+
+    /* ── Loading ── */
+    .loading-wrap {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 20px 0 4px;
+    }
+    .loading-wrap.visible { display: flex; }
+
+    .spinner-ring {
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: var(--accent);
+      border-right-color: var(--accent2);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text {
+      color: var(--muted);
+      font-size: 0.9rem;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:.6} 50%{opacity:1} }
+
+    .progress-bar-wrap {
+      width: 100%;
+      height: 4px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width .4s ease;
+    }
+
+    /* ── Message banner ── */
+    .message {
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      border: 1px solid;
+      margin-top: 4px;
+    }
+    .message.visible { display: flex; }
+    .message.error {
+      background: rgba(248,113,113,.08);
+      border-color: rgba(248,113,113,.3);
+      color: var(--danger);
+    }
+    .message.warning {
+      background: rgba(251,191,36,.07);
+      border-color: rgba(251,191,36,.3);
+      color: #fbbf24;
+    }
+    .message-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Result area ── */
+    .result-card {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .result-card.visible { display: flex; }
+
+    .image-wrap {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .image-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      border-radius: 16px;
+    }
+
+    /* fade-in animation */
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(.96); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+    .image-wrap img.reveal {
+      animation: fadeInScale .4s ease forwards;
+    }
+
+    .result-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .seed-info {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 1.5px solid var(--accent);
+      background: transparent;
+      color: var(--accent2);
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background .2s, color .2s;
+      text-decoration: none;
+    }
+    .btn-download:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      color: #3a3a4a;
+      font-size: 0.78rem;
+    }
+    footer a { color: #5a5a7a; text-decoration: none; }
+    footer a:hover { color: var(--accent2); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-badge">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      Powered by Hugging Face
+    </div>
+    <h1>FLUX.1 Schnell</h1>
+    <p class="subtitle">State-of-the-art text-to-image generation in seconds</p>
+  </header>
+
+  <!-- Input Card -->
+  <div class="card">
+    <label for="prompt">✦ Describe your image</label>
+    <textarea
+      id="prompt"
+      placeholder="A futuristic cityscape at dusk, neon reflections on rain-soaked streets, cinematic lighting, ultra-detailed…"
+      autofocus
+    ></textarea>
+
+    <button class="btn-generate" id="generateBtn" onclick="generate()">
+      ✦ Generate Image
+    </button>
+
+    <!-- Loading -->
+    <div class="loading-wrap" id="loadingWrap">
+      <div class="spinner-ring"></div>
+      <span class="loading-text" id="loadingText">Connecting to FLUX.1 Schnell…</span>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="message" id="messageBox">
+      <span class="message-icon" id="messageIcon">⚠️</span>
+      <span id="messageText"></span>
+    </div>
+  </div>
+
+  <!-- Result Card -->
+  <div class="card result-card" id="resultCard">
+    <div class="image-wrap" id="imageWrap">
+      <img id="outputImg" src="" alt="Generated image" />
+    </div>
+    <div class="result-meta">
+      <span class="seed-info" id="seedInfo"></span>
+      <a class="btn-download" id="downloadBtn" href="#" download="flux-generated.png">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download PNG
+      </a>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    Runs on <a href="https://huggingface.co/spaces/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">black-forest-labs/FLUX.1-schnell</a> via Gradio Client &nbsp;·&nbsp;
+    Free GPU quota may be temporarily limited.
+  </footer>
+
+</div>
+
+<script type="module">
+  import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+
+  // ── UI refs ──────────────────────────────────────────────────────────────
+  const promptEl    = document.getElementById("prompt");
+  const generateBtn = document.getElementById("generateBtn");
+  const loadingWrap = document.getElementById("loadingWrap");
+  const loadingText = document.getElementById("loadingText");
+  const progressBar = document.getElementById("progressBar");
+  const messageBox  = document.getElementById("messageBox");
+  const messageIcon = document.getElementById("messageIcon");
+  const messageText = document.getElementById("messageText");
+  const resultCard  = document.getElementById("resultCard");
+  const outputImg   = document.getElementById("outputImg");
+  const seedInfo    = document.getElementById("seedInfo");
+  const downloadBtn = document.getElementById("downloadBtn");
+
+  // ── State helpers ─────────────────────────────────────────────────────────
+  const setLoading = (on, msg = "") => {
+    generateBtn.disabled = on;
+    loadingWrap.classList.toggle("visible", on);
+    if (msg) loadingText.textContent = msg;
+    if (!on) progressBar.style.width = "0%";
+  };
+
+  const showMessage = (text, type = "error") => {
+    messageBox.className = `message visible ${type}`;
+    messageIcon.textContent = type === "warning" ? "⏳" : "⚠️";
+    messageText.textContent = text;
+  };
+
+  const hideMessage = () => {
+    messageBox.classList.remove("visible");
+  };
+
+  // ── Animated progress (fake fill to ~90% while waiting) ──────────────────
+  let _progTimer = null;
+  const startFakeProgress = () => {
+    clearInterval(_progTimer);
+    let pct = 2;
+    progressBar.style.width = "2%";
+    _progTimer = setInterval(() => {
+      pct = Math.min(pct + (90 - pct) * 0.07, 90);
+      progressBar.style.width = `${pct.toFixed(1)}%`;
+    }, 400);
+  };
+  const finishProgress = () => {
+    clearInterval(_progTimer);
+    progressBar.style.width = "100%";
+    setTimeout(() => { progressBar.style.width = "0%"; }, 600);
+  };
+
+  // ── Main generate function ────────────────────────────────────────────────
+  window.generate = async () => {
+    const prompt = promptEl.value.trim();
+    if (!prompt) {
+      promptEl.focus();
+      showMessage("Please enter a prompt to generate an image.", "warning");
+      return;
+    }
+
+    hideMessage();
+    resultCard.classList.remove("visible");
+    setLoading(true, "Connecting to FLUX.1 Schnell…");
+    startFakeProgress();
+
+    try {
+      const client = await Client.connect("black-forest-labs/FLUX.1-schnell");
+
+      setLoading(true, "Sending request to GPU…");
+
+      const seed = Math.floor(Math.random() * 2_147_483_647);
+
+      const result = await client.predict("/infer", {
+        prompt:           prompt,
+        seed:             seed,
+        randomize_seed:   true,
+        width:            1024,
+        height:           1024,
+        num_inference_steps: 4,
+      });
+
+      finishProgress();
+      setLoading(false);
+
+      // result.data is typically [ { url, orig_name, … }, actualSeed ]
+      const data = result?.data;
+      if (!data || !data[0]) {
+        throw new Error("Unexpected response format from the API.");
+      }
+
+      const imageData = data[0];
+      const usedSeed  = data[1] ?? seed;
+      const imageUrl  = imageData?.url ?? imageData;
+
+      // Display image
+      outputImg.className = "";           // remove old class
+      outputImg.src = imageUrl;
+      outputImg.onload = () => { outputImg.classList.add("reveal"); };
+
+      // Download button
+      downloadBtn.href = imageUrl;
+
+      // Seed info
+      seedInfo.textContent = `Seed: ${usedSeed}`;
+
+      resultCard.classList.add("visible");
+
+    } catch (err) {
+      finishProgress();
+      setLoading(false);
+
+      console.error("Generation error:", err);
+
+      const errStr = String(err?.message ?? err).toLowerCase();
+
+      // GPU quota / rate-limit detection
+      if (
+        errStr.includes("queue") || errStr.includes("quota") ||
+        errStr.includes("429") || errStr.includes("too many") ||
+        errStr.includes("rate limit") || errStr.includes("busy") ||
+        errStr.includes("unavailable") || errStr.includes("exceeded")
+      ) {
+        showMessage(
+          "The free GPU queue is currently full. Please wait a moment and try again — FLUX.1 Schnell is very popular! 🙏",
+          "warning"
+        );
+      } else if (errStr.includes("network") || errStr.includes("fetch") || errStr.includes("failed to fetch")) {
+        showMessage(
+          "Network error: unable to reach Hugging Face. Check your internet connection and try again.",
+          "error"
+        );
+      } else {
+        showMessage(
+          `Something went wrong: ${err?.message ?? err}. Please try again shortly.`,
+          "error"
+        );
+      }
+    }
+  };
+
+  // ── Allow Ctrl/Cmd+Enter to generate ─────────────────────────────────────
+  promptEl.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generate();
+  });
+</script>
+</body>
 </html>
