@@ -169,6 +169,37 @@
     }
     .chip-icon { font-size: 1em; }
 
+    /* ── Style filters ───────────────────────────── */
+    .style-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    }
+    .style-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 11px;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem; font-weight: 500; color: var(--text2);
+      cursor: pointer; user-select: none;
+      transition: all var(--transition);
+      text-align: left;
+    }
+    .style-btn:hover {
+      border-color: var(--border-hi);
+      color: var(--accent2);
+    }
+    .style-btn.active {
+      border-color: var(--accent);
+      background: rgba(124,92,252,.14);
+      color: var(--accent2);
+      box-shadow: 0 0 0 2px var(--glow);
+      font-weight: 600;
+    }
+    .style-icon {
+      font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+
     /* ── Aspect ratio selector ───────────────────── */
     .ratio-grid {
       display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
@@ -518,6 +549,37 @@
         </div>
       </div>
 
+      <!-- Style filters -->
+      <div>
+        <div class="sec-label">🎨 畫風濾鏡</div>
+        <div class="style-grid" id="styleGrid">
+          <button type="button" class="style-btn active" data-style="" data-name="無指定">
+            <span class="style-icon">✨</span>
+            <span>無指定</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", photorealistic, 8k photography, highly detailed, realistic lighting, shot on 35mm lens, sharp focus, masterpiece" data-name="寫實攝影">
+            <span class="style-icon">📷</span>
+            <span>寫實攝影</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", Studio Ghibli style, vibrant colors, lush background, anime aesthetic, masterpiece, by Hayao Miyazaki" data-name="吉卜力動畫">
+            <span class="style-icon">🍃</span>
+            <span>吉卜力動畫</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", cyberpunk style, neon lighting, futuristic, high-tech, dark atmosphere, glowing lights, 8k resolution" data-name="賽博龐克">
+            <span class="style-icon">⚡</span>
+            <span>賽博龐克</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", watercolor illustration, soft pastel colors, artistic brush strokes, dreamy atmosphere, fluid textures, masterpiece" data-name="水彩插畫">
+            <span class="style-icon">🎨</span>
+            <span>水彩插畫</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", 3D character render, Pixar and Disney style, Octane render, cute, smooth lighting, volumetric lighting, high quality 3D model, 8k" data-name="3D 角色渲染">
+            <span class="style-icon">🧸</span>
+            <span>3D 角色渲染</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Aspect ratio -->
       <div>
         <div class="sec-label">📐 圖片比例</div>
@@ -602,7 +664,7 @@
           <div class="translated-box">
             <div class="translated-label">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
-              自動翻譯 · 實際送出的英文提示詞
+              實際送出的模型提示詞（含翻譯／畫風增強）
             </div>
             <div class="translated-text" id="translatedText"></div>
           </div>
@@ -668,6 +730,18 @@
     currentH = parseInt(btn.dataset.h);
     // update skeleton aspect ratio live
     skeletonCanvas.style.aspectRatio = btn.dataset.ar;
+  });
+
+  // ── Style Filter State ──────────────────────────────────────────────────
+  let selectedStyleSuffix = "";
+  const styleGrid = document.getElementById("styleGrid");
+
+  styleGrid?.addEventListener("click", e => {
+    const btn = e.target.closest(".style-btn");
+    if (!btn) return;
+    document.querySelectorAll(".style-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedStyleSuffix = btn.dataset.style || "";
   });
 
   // ── Chip clicks ──────────────────────────────────────────────────────────
@@ -785,6 +859,12 @@
         console.info("翻譯結果：",   finalPrompt);
       }
 
+      // ── 拼接畫風濾鏡關鍵字 ─────────────────────────────────────────────────
+      if (selectedStyleSuffix) {
+        finalPrompt = finalPrompt.trim().replace(/[,，.。;；\s]+$/, "") + selectedStyleSuffix;
+        console.info("套用畫風後提示詞：", finalPrompt);
+      }
+
       const client = await Client.connect("black-forest-labs/FLUX.1-schnell");
       setLoadingLabel("已連線，傳送至 GPU · 約需 10–30 秒…");
 
@@ -821,8 +901,8 @@
       downloadBtn.href = imageUrl;
       seedInfo.textContent = `Seed: ${usedSeed}`;
 
-      // 若有翻譯，在圖片下方顯示實際送出的英文提示詞
-      if (hasChinese(prompt) && finalPrompt !== prompt) {
+      // 若有翻譯或套用畫風，在圖片下方顯示實際送出的模型提示詞
+      if (finalPrompt !== prompt) {
         showTranslated(finalPrompt);
       } else {
         hideTranslated();
