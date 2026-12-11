@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 靈感繪圖工作室</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Top Bar ─────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <span class="brand-name">AI 靈感繪圖工作室</span>
+      <span class="brand-tag">AI 圖像工作室</span>
+    </div>
+    <div class="topbar-meta">
+      <button type="button" class="btn-key" id="btnApiKey" onclick="configureApiKey()">🔑 設定 AI 金鑰</button>
+      <span class="meta-sep">·</span>
+      <a href="https://github.com/OldTall99/Demo2" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+        GitHub ↗
+      </a>
+      <span class="meta-sep">·</span>
+      <a href="https://huggingface.co/spaces/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">FLUX.1 Space ↗</a>
+    </div>
+  </header>
+
+  <!-- ── Workspace ───────────────────────────────── -->
+  <div class="workspace">
+
+    <!-- LEFT PANEL: Controls -->
+    <aside class="panel">
+
+      <!-- Prompt + Skill 1: Canvas Design -->
+      <div>
+        <div class="sec-label">✦ 提示詞</div>
+        <textarea id="prompt"
+          placeholder="輸入中文或英文皆可，例如：賽博龐克城市夜景，霓虹燈倒映在濕潤的街道上，電影感光線，超高細節……"
+          autofocus
+        ></textarea>
+        <div class="skill-bar">
+          <button type="button" class="btn-skill" id="btnSkillCanvas" onclick="runCanvasDesign()">
+            📐 Canvas Design（視覺構圖強化）
+          </button>
+        </div>
+      </div>
+
+      <!-- Inspiration chips -->
+      <div>
+        <div class="sec-label">⚡ 快速靈感</div>
+        <div class="chips">
+          <button type="button" class="chip" data-prompt="賽博龐克城市夜景，霓虹燈招牌，雨後濕潤的街道，飛行車，電影感，超高細節">
+            <span class="chip-icon">🌆</span> 賽博龐克城市
+          </button>
+          <button type="button" class="chip" data-prompt="宮崎駿吉卜力風格的魔法森林，柔和光線，翠綠植被，小精靈小屋，奇幻溫馨氛圍">
+            <span class="chip-icon">🌿</span> 吉卜力風格森林
+          </button>
+          <button type="button" class="chip" data-prompt="一隻可愛的橘色虎斑貓戴著巫師帽，施展閃亮魔法咒語，奇幻插畫風格，萌感滿點">
+            <span class="chip-icon">🐱</span> 可愛橘貓魔法師
+          </button>
+          <button type="button" class="chip" data-prompt="水彩風格山脈與晨霧湖泊日出景色，柔和粉彩色調，夢幻大氣，寧靜空靈">
+            <span class="chip-icon">🏔️</span> 水彩風景畫
+          </button>
+        </div>
+      </div>
+
+      <!-- Style filters -->
+      <div>
+        <div class="sec-label">🎨 畫風濾鏡</div>
+        <div class="style-grid" id="styleGrid">
+          <button type="button" class="style-btn active" data-style="" data-name="無指定">
+            <span class="style-icon">✨</span>
+            <span>無指定</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", photorealistic, 8k photography, highly detailed, realistic lighting, shot on 35mm lens, sharp focus, masterpiece" data-name="寫實攝影">
+            <span class="style-icon">📷</span>
+            <span>寫實攝影</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", Studio Ghibli style, vibrant colors, lush background, anime aesthetic, masterpiece, by Hayao Miyazaki" data-name="吉卜力動畫">
+            <span class="style-icon">🍃</span>
+            <span>吉卜力動畫</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", cyberpunk style, neon lighting, futuristic, high-tech, dark atmosphere, glowing lights, 8k resolution" data-name="賽博龐克">
+            <span class="style-icon">⚡</span>
+            <span>賽博龐克</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", watercolor illustration, soft pastel colors, artistic brush strokes, dreamy atmosphere, fluid textures, masterpiece" data-name="水彩插畫">
+            <span class="style-icon">🎨</span>
+            <span>水彩插畫</span>
+          </button>
+          <button type="button" class="style-btn" data-style=", 3D character render, Pixar and Disney style, Octane render, cute, smooth lighting, volumetric lighting, high quality 3D model, 8k" data-name="3D 角色渲染">
+            <span class="style-icon">🧸</span>
+            <span>3D 角色渲染</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Aspect ratio -->
+      <div>
+        <div class="sec-label">📐 圖片比例</div>
+        <div class="ratio-grid" id="ratioGrid">
+          <button type="button" class="ratio-btn active" data-w="1024" data-h="1024" data-ar="1/1" data-label="正方形">
+            <div class="ratio-thumb" style="width:28px;height:28px;"></div>
+            <span>1 : 1</span>
+            <span style="font-size:.65rem;opacity:.6;font-weight:400;">1024×1024</span>
+          </button>
+          <button type="button" class="ratio-btn" data-w="1280" data-h="720" data-ar="16/9" data-label="橫向">
+            <div class="ratio-thumb" style="width:34px;height:19px;"></div>
+            <span>16 : 9</span>
+            <span style="font-size:.65rem;opacity:.6;font-weight:400;">1280×720</span>
+          </button>
+          <button type="button" class="ratio-btn" data-w="720" data-h="1280" data-ar="9/16" data-label="直向">
+            <div class="ratio-thumb" style="width:19px;height:34px;"></div>
+            <span>9 : 16</span>
+            <span style="font-size:.65rem;opacity:.6;font-weight:400;">720×1280</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Error / warning / info message -->
+      <div class="message" id="messageBox">
+        <span class="message-icon" id="messageIcon">⚠️</span>
+        <span id="messageText"></span>
+      </div>
+
+      <!-- Generate button -->
+      <button type="button" class="btn-generate" id="generateBtn" onclick="generate()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        生成圖片
+        <span class="kbd">Ctrl ↵</span>
+      </button>
+
+    </aside>
+
+    <!-- RIGHT CANVAS: Preview -->
+    <main class="canvas" id="canvas">
+
+      <!-- Empty state -->
+      <div class="canvas-empty" id="emptyState">
+        <div class="canvas-empty-icon">🎨</div>
+        <h2>畫布已就緒</h2>
+        <p>在左側輸入提示詞，支援<strong>中文或英文</strong>，或點擊 <strong>Canvas Design</strong> 強化畫面構圖後按下<strong>生成圖片</strong>。</p>
+      </div>
+
+      <!-- Skeleton loading -->
+      <div class="skeleton-wrap" id="skeletonWrap">
+        <div class="skeleton-canvas" id="skeletonCanvas">
+          <div class="skeleton-shimmer"></div>
+        </div>
+        <div class="skeleton-label" id="skeletonLabel">
+          <strong>生成中…</strong> 正在連線至 GPU
+        </div>
+        <div class="skeleton-progress-wrap">
+          <div class="skeleton-progress" id="progressBar"></div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div class="result-wrap" id="resultWrap">
+        <div class="image-frame" id="imageFrame" onclick="openLightbox()">
+          <img id="outputImg" src="" alt="Generated image" />
+        </div>
+        <div class="result-actions">
+          <span class="seed-badge" id="seedInfo"></span>
+          <div class="action-btns">
+            <button type="button" class="btn-icon btn-fullscreen" onclick="openLightbox()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              全螢幕
+            </button>
+            <a class="btn-icon btn-download" id="downloadBtn" href="#" download="flux-generated.png">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下載 PNG
+            </a>
+          </div>
+        </div>
+
+        <!-- Translated prompt display -->
+        <div class="translated-wrap" id="translatedWrap">
+          <div class="translated-box">
+            <div class="translated-label">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
+              實際送出的模型提示詞（含翻譯／畫風增強）
+            </div>
+            <div class="translated-text" id="translatedText"></div>
+          </div>
+        </div>
+
+        <!-- Skill 2: Theme Factory -->
+        <div class="director-bar">
+          <button type="button" class="btn-skill" id="btnSkillTheme" onclick="runThemeFactory()">
+            🎨 Theme Factory（套用 3 種色彩主題）
+          </button>
+        </div>
+        <div class="variants-wrap" id="variantsWrap"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    由 <a href="https://huggingface.co/black-forest-labs/FLUX.1-schnell" target="_blank" rel="noopener">Hugging Face</a>
+    模型驅動 &nbsp;·&nbsp;
+    免費 GPU 額度可能暫時受限 &nbsp;·&nbsp;
+    <span style="opacity:.5;">按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速生成</span>
+  </footer>
+
+</div>
+
+<!-- ── Lightbox ─────────────────────────────────── -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button type="button" class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightboxImg" src="" alt="Full size preview" onclick="event.stopPropagation()" />
+</div>
+
+<!-- ── Script ──────────────────────────────────── -->
+<script type="module">
+  import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+
+  // ── UI Refs ────────────────────────────────────────────────────────────────
+  const promptEl       = document.getElementById("prompt");
+  const generateBtn    = document.getElementById("generateBtn");
+  const messageBox     = document.getElementById("messageBox");
+  const messageIcon    = document.getElementById("messageIcon");
+  const messageText    = document.getElementById("messageText");
+
+  const emptyState     = document.getElementById("emptyState");
+  const skeletonWrap   = document.getElementById("skeletonWrap");
+  const skeletonCanvas = document.getElementById("skeletonCanvas");
+  const skeletonLabel  = document.getElementById("skeletonLabel");
+  const progressBar    = document.getElementById("progressBar");
+
+  const resultWrap     = document.getElementById("resultWrap");
+  const imageFrame     = document.getElementById("imageFrame");
+  const outputImg      = document.getElementById("outputImg");
+  const seedInfo       = document.getElementById("seedInfo");
+  const downloadBtn    = document.getElementById("downloadBtn");
+
+  const lightbox       = document.getElementById("lightbox");
+  const lightboxImg    = document.getElementById("lightboxImg");
+  const translatedWrap = document.getElementById("translatedWrap");
+  const translatedText = document.getElementById("translatedText");
+  const variantsWrap   = document.getElementById("variantsWrap");
+  const btnApiKey      = document.getElementById("btnApiKey");
+
+  // ── 1. AI Skills 技能定義庫 (移植自 anthropics/skills) ───────────────────
+  const AI_SKILLS = {
+    // Repo: https://github.com/anthropics/skills/tree/main/skills/canvas-design
+    "canvas-design": {
+      name: "視覺構圖設計師 (Canvas Design)",
+      source: "anthropics/skills/canvas-design",
+      systemInstruction: `你是借鏡 Anthropic canvas-design 技能的視覺構圖與平面設計專家。
+任務：保留使用者原本的畫面主體與題材，在不改變畫風的前提下，為 FLUX.1 模型注入專業的「構圖比例、視覺層次、鏡頭視角與留白呼吸感」。
+規則：
+1. 明確加入攝影或繪畫構圖術語（如 rule of thirds, symmetrical framing, leading lines, negative space, shallow depth of field, foreground framing）。
+2. 輸出必須為流暢的英文生圖提示詞，且不要強加特定畫風（如 Ghibli 或 cyberpunk）。
+3. 嚴格回傳 JSON 格式：
+{
+  "enhanced_prompt": "強化構圖後的完整英文提示詞",
+  "design_note": "25字以內的繁體中文構圖調整說明"
+}`
+    },
+
+    // Repo: https://github.com/anthropics/skills/tree/main/skills/theme-factory
+    "theme-factory": {
+      name: "色彩主題工廠 (Theme Factory)",
+      source: "anthropics/skills/theme-factory",
+      systemInstruction: `你是借鏡 Anthropic theme-factory 技能的色彩與光影美術指導。
+任務：根據使用者當前的英文提示詞，維持主體與構圖不變，為其套用 3 組截然不同的「專業色彩系統與光源氛圍」。
+規則：
+1. 三組主題固定為：
+   - 「🎬 電影感青橙對比 (Teal & Orange)」：強調冷暖色溫衝突與戲劇性戲院打光。
+   - 「🌿 莫蘭迪低飽和柔光 (Muted Pastel)」：強調柔和漫射光、低飽和高級灰與寧靜質感。
+   - 「⚡ 霓虹高反差暗調 (Neon Noir)」：強調深邃陰影、高飽和洋紅與電光藍邊緣光。
+2. 嚴格回傳 JSON 格式：
+{
+  "variants": [
+    { "title": "🎬 電影感青橙對比", "zh_desc": "冷暖色溫衝突，強化戲劇性電影打光", "prompt": "套用該色調的完整英文提示詞" },
+    { "title": "🌿 莫蘭迪低飽和柔光", "zh_desc": "低飽和高級色調，柔和自然漫射光", "prompt": "套用該色調的完整英文提示詞" },
+    { "title": "⚡ 霓虹高反差暗調", "zh_desc": "深邃暗部與高飽和霓虹邊緣光", "prompt": "套用該色調的完整英文提示詞" }
+  ]
+}`
+    }
+  };
+
+  // ── 2. 金鑰管理與 Skill 執行路由器 ─────────────────────────────────────────
+  const updateKeyBtnState = () => {
+    const hasKey = Boolean(localStorage.getItem("GEMINI_API_KEY"));
+    btnApiKey.textContent = hasKey ? "🔑 AI 金鑰已就緒" : "🔑 設定 AI 金鑰";
+    btnApiKey.classList.toggle("has-key", hasKey);
+  };
+  updateKeyBtnState();
+
+  window.configureApiKey = () => {
+    const current = localStorage.getItem("GEMINI_API_KEY") || "";
+    const key = prompt("請輸入 Gemini API Key（僅儲存於您的瀏覽器本機）：", current);
+    if (key !== null) {
+      localStorage.setItem("GEMINI_API_KEY", key.trim());
+      updateKeyBtnState();
+      showMessage(
+        key.trim() ? "AI 金鑰已儲存，現在可以使用 Canvas Design 與 Theme Factory！" : "已清除 AI 金鑰。",
+        "info"
+      );
+    }
+  };
+
+  async function invokeSkill(skillId, userInput) {
+    const skill = AI_SKILLS[skillId];
+    if (!skill) throw new Error(`找不到技能：${skillId}`);
+
+    let apiKey = localStorage.getItem("GEMINI_API_KEY");
+    if (!apiKey) {
+      configureApiKey();
+      apiKey = localStorage.getItem("GEMINI_API_KEY");
+      if (!apiKey) throw new Error("尚未設定 AI 金鑰，無法啟動 AI Skill。");
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: skill.systemInstruction }] },
+        contents: [{ role: "user", parts: [{ text: userInput }] }],
+        generationConfig: { response_mime_type: "application/json", temperature: 0.8 }
+      })
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData?.error?.message || `API 請求失敗 (${res.status})`);
+    }
+
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return JSON.parse(rawText);
+  }
+
+  // ── 3. AI Skill 前端互動事件 ───────────────────────────────────────────────
+  window.runCanvasDesign = async () => {
+    const raw = promptEl.value.trim();
+    if (!raw) {
+      promptEl.focus();
+      showMessage("請先輸入畫面主體（例如：雨夜的台南老街），再啟動 Canvas Design 強化構圖。", "warning");
+      return;
+    }
+
+    const btn = document.getElementById("btnSkillCanvas");
+    const origHTML = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = "📐 正在規劃視覺構圖與留白…";
+    hideMessage();
+
+    try {
+      const result = await invokeSkill("canvas-design", raw);
+      promptEl.value = result.enhanced_prompt;
+      showMessage(`構圖筆記：${result.design_note}`, "info");
+    } catch (err) {
+      showMessage(`Canvas Design 錯誤：${err.message}`, "error");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHTML;
+    }
+  };
+
+  window.runThemeFactory = async () => {
+    const currentPrompt = translatedText.textContent || promptEl.value.trim();
+    if (!currentPrompt) return;
+
+    const btn = document.getElementById("btnSkillTheme");
+    const origHTML = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = "🎨 Theme Factory 正在調配色彩主題…";
+    hideMessage();
+
+    try {
+      const result = await invokeSkill("theme-factory", currentPrompt);
+      variantsWrap.innerHTML = "";
+      result.variants.forEach(v => {
+        const card = document.createElement("div");
+        card.className = "variant-card";
+        card.innerHTML = `
+          <div class="variant-info">
+            <h4>${v.title}</h4>
+            <p>${v.zh_desc}</p>
+          </div>
+          <span class="variant-apply">套用並生成 ↗</span>
+        `;
+        card.onclick = () => {
+          promptEl.value = v.prompt;
+          generate();
+        };
+        variantsWrap.appendChild(card);
+      });
+      variantsWrap.classList.add("visible");
+    } catch (err) {
+      showMessage(`Theme Factory 錯誤：${err.message}`, "error");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHTML;
+    }
+  };
+
+  // ── Ratio State ───────────────────────────────────────────────────────────
+  let currentW = 1024, currentH = 1024;
+
+  document.getElementById("ratioGrid").addEventListener("click", e => {
+    const btn = e.target.closest(".ratio-btn");
+    if (!btn) return;
+    document.querySelectorAll(".ratio-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentW = parseInt(btn.dataset.w);
+    currentH = parseInt(btn.dataset.h);
+    skeletonCanvas.style.aspectRatio = btn.dataset.ar;
+  });
+
+  // ── Style Filter State ────────────────────────────────────────────────────
+  let selectedStyleSuffix = "";
+  const styleGrid = document.getElementById("styleGrid");
+
+  styleGrid?.addEventListener("click", e => {
+    const btn = e.target.closest(".style-btn");
+    if (!btn) return;
+    document.querySelectorAll(".style-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedStyleSuffix = btn.dataset.style || "";
+  });
+
+  // ── Chip clicks ───────────────────────────────────────────────────────────
+  document.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      promptEl.value = chip.dataset.prompt;
+      promptEl.focus();
+      hideMessage();
+    });
+  });
+
+  // ── Message helpers ───────────────────────────────────────────────────────
+  const showMessage = (text, type = "error") => {
+    messageBox.className = `message visible ${type}`;
+    messageIcon.textContent = type === "warning" ? "⏳" : type === "info" ? "✨" : "⚠️";
+    messageText.textContent = text;
+  };
+  const hideMessage = () => messageBox.classList.remove("visible");
+
+  // ── Canvas state ──────────────────────────────────────────────────────────
+  const showEmpty    = () => { emptyState.style.display="flex"; skeletonWrap.classList.remove("visible"); resultWrap.classList.remove("visible"); };
+  const showSkeleton = () => { emptyState.style.display="none"; skeletonWrap.classList.add("visible");    resultWrap.classList.remove("visible"); };
+  const showResult   = () => { emptyState.style.display="none"; skeletonWrap.classList.remove("visible"); resultWrap.classList.add("visible"); };
+
+  // ── Fake progress ─────────────────────────────────────────────────────────
+  let _progTimer = null;
+  const startFakeProgress = () => {
+    clearInterval(_progTimer);
+    let pct = 2;
+    progressBar.style.width = "2%";
+    _progTimer = setInterval(() => {
+      pct = Math.min(pct + (88 - pct) * 0.065, 88);
+      progressBar.style.width = `${pct.toFixed(1)}%`;
+    }, 420);
+  };
+  const finishProgress = () => {
+    clearInterval(_progTimer);
+    progressBar.style.width = "100%";
+    setTimeout(() => { progressBar.style.width = "0%"; }, 700);
+  };
+
+  const setLoadingLabel = msg => {
+    skeletonLabel.innerHTML = `<strong>生成中…</strong> ${msg}`;
+  };
+
+  // ── 中文偵測 & 自動翻譯（未設定 AI 金鑰時的預設降級方案）──────────────────
+  const hasChinese = str => /[\u4e00-\u9fa5]/.test(str);
+
+  const translateToEn = async (text) => {
+    try {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=zh-TW|en`;
+      const res  = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const translated = json?.responseData?.translatedText;
+      if (!translated || translated.trim() === text.trim()) return text;
+      return translated.trim();
+    } catch (e) {
+      console.warn("翻譯失敗，退回原文：", e);
+      return text;
+    }
+  };
+
+  const showTranslated = (text) => {
+    translatedText.textContent = text;
+    translatedWrap.classList.add("visible");
+  };
+  const hideTranslated = () => translatedWrap.classList.remove("visible");
+
+  // ── Lightbox ──────────────────────────────────────────────────────────────
+  window.openLightbox = () => {
+    if (!outputImg.src || outputImg.src === window.location.href) return;
+    lightboxImg.src = outputImg.src;
+    lightbox.classList.add("open");
+    document.body.style.overflow = "hidden";
+  };
+  window.closeLightbox = () => {
+    lightbox.classList.remove("open");
+    document.body.style.overflow = "";
+  };
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeLightbox();
+  });
+
+  // ── Main generate ─────────────────────────────────────────────────────────
+  window.generate = async () => {
+    const prompt = promptEl.value.trim();
+    if (!prompt) {
+      promptEl.focus();
+      showMessage("請輸入提示詞以描述您想生成的圖片。", "warning");
+      return;
+    }
+
+    hideMessage();
+    hideTranslated();
+    variantsWrap.classList.remove("visible");
+    variantsWrap.innerHTML = "";
+    generateBtn.disabled = true;
+
+    const activeRatio = document.querySelector(".ratio-btn.active");
+    skeletonCanvas.style.aspectRatio = activeRatio?.dataset.ar ?? "1/1";
+
+    showSkeleton();
+    setLoadingLabel("正在連線至生圖模型…");
+    startFakeProgress();
+
+    try {
+      let finalPrompt = prompt;
+      if (hasChinese(prompt)) {
+        setLoadingLabel("偵測到中文，正在自動翻譯成英文…");
+        finalPrompt = await translateToEn(prompt);
+      }
+
+      if (selectedStyleSuffix) {
+        finalPrompt = finalPrompt.trim().replace(/[,，.。;；\s]+$/, "") + selectedStyleSuffix;
+      }
+
+      const client = await Client.connect("black-forest-labs/FLUX.1-schnell");
+      setLoadingLabel("已連線，傳送至 GPU · 約需 10–30 秒…");
+
+      const seed = Math.floor(Math.random() * 2_147_483_647);
+
+      const result = await client.predict("/infer", {
+        prompt: finalPrompt,
+        seed,
+        randomize_seed:      true,
+        width:               currentW,
+        height:              currentH,
+        num_inference_steps: 4,
+      });
+
+      finishProgress();
+      generateBtn.disabled = false;
+
+      const data = result?.data;
+      if (!data || !data[0]) throw new Error("回傳資料格式異常，請再試一次。");
+
+      const imageData = data[0];
+      const usedSeed  = data[1] ?? seed;
+      const imageUrl  = imageData?.url ?? imageData;
+
+      imageFrame.classList.remove("reveal");
+      outputImg.src = imageUrl;
+      outputImg.onload = () => {
+        showResult();
+        void imageFrame.offsetWidth;
+        imageFrame.classList.add("reveal");
+      };
+
+      downloadBtn.href = imageUrl;
+      seedInfo.textContent = `Seed: ${usedSeed}`;
+
+      if (finalPrompt !== prompt) {
+        showTranslated(finalPrompt);
+      } else {
+        hideTranslated();
+      }
+
+    } catch (err) {
+      finishProgress();
+      generateBtn.disabled = false;
+      showEmpty();
+
+      console.error("Generation error:", err);
+      const errStr = String(err?.message ?? err).toLowerCase();
+
+      if (errStr.includes("queue") || errStr.includes("quota") ||
+          errStr.includes("429")   || errStr.includes("too many") ||
+          errStr.includes("rate limit") || errStr.includes("busy") ||
+          errStr.includes("unavailable") || errStr.includes("exceeded")) {
+        showMessage("免費 GPU 佇列目前已滿，請稍候片刻再試 🙏", "warning");
+      } else if (errStr.includes("network") || errStr.includes("fetch") || errStr.includes("failed to fetch")) {
+        showMessage("網路錯誤：無法連線至 Hugging Face，請確認網路連線後再試。", "error");
+      } else {
+        showMessage(`發生錯誤：${err?.message ?? err}。請稍後再試。`, "error");
+      }
+    }
+  };
+
+  // Ctrl / Cmd + Enter shortcut
+  promptEl.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generate();
+  });
+</script>
+</body>
+</html>
